@@ -153,6 +153,12 @@
 			"description": "When a wave save is found, use a delay with one tick of room on both sides instead of the one that only just clears the spike, so tiny differences in the real run can't clip it. Can add 1 tick (0.25f) to some saves.",
 			"default": true
 		},
+		"hide-ui": {
+			"type": "bool",
+			"name": "Hide mod UI (clean showcases)",
+			"description": "Hides the mod's on-screen extras in levels: the console panel (F9), the path view (F10), training hints, the death heatmap on the progress bar and the autoplay trail. Predictions and buffering keep working, and the path view is not computed while this is on. The CBF watermark, the 'AUTO INPUTS ON' tag and the AUTOPLAY label stay on screen so a recording can't pass as a plain run. Toggle in a level with its key (default F7).",
+			"default": false
+		},
 		"show-path": {
 			"type": "bool",
 			"name": "Path view on at start",
@@ -494,6 +500,15 @@
 			"category": "gameplay",
 			"default": [
 				"F9"
+			]
+		},
+		"bind-hide-ui": {
+			"type": "keybind",
+			"name": "Key: hide / show mod UI",
+			"description": "Works inside a level. Turns 'Hide mod UI (clean showcases)' on or off. Change it here or in Geode's keybinds popup.",
+			"category": "gameplay",
+			"default": [
+				"F7"
 			]
 		},
 		"bind-path": {

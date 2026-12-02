@@ -311,6 +311,7 @@ namespace {
         int orbUsedTick = -1;        // v2.6: first tick the current run actually used an orb
         bool driftCheck = false;     // v2.4: log how far the real player strays from the prediction
         std::vector<CCPoint>* recordPath = nullptr;  // v2.4: ghost1 positions of the current run
+        bool hideUi = false;         // v3.1: "Hide mod UI": console, path view, hints, heatmap and trail are off for clean showcases
         bool showPath = false;       // v2.11: draw the predicted path (F10)
         CCDrawNode* pathNode = nullptr;  // v2.11: owned by the level's object layer
         // v3.0 test 26: spots where autoplay really died although the ghost thought it was safe
@@ -437,8 +438,10 @@ namespace {
         if (!buf.panel) {
             return;
         }
-        buf.panel->setVisible(buf.panelOpen);
-        if (!buf.panelOpen) {
+        // v3.1: "Hide mod UI" keeps the console closed (it remembers whether it was open)
+        bool show = buf.panelOpen && !buf.hideUi;
+        buf.panel->setVisible(show);
+        if (!show) {
             return;
         }
         buf.panelTitle->setString(stageText().c_str());
@@ -739,6 +742,7 @@ namespace {
         buf.train = mod->getSettingValue<bool>("training-mode");
         buf.perLevel = mod->getSettingValue<bool>("per-level-settings");
         buf.heatmap = mod->getSettingValue<bool>("death-heatmap");
+        buf.hideUi = mod->getSettingValue<bool>("hide-ui");
         buf.saveDing = mod->getSettingValue<bool>("save-ding");
         buf.moreTime = mod->getSettingValue<bool>("more-time-death-spots");
         buf.dashAutoRelease = mod->getSettingValue<bool>("dash-auto-release");
@@ -3147,7 +3151,7 @@ namespace {
     }
 
     void showPaths(PlayLayer* layer, PlayerObject* p1, PlayerObject* p2, bool dual, int chosen, bool down, int horizon, int releaseAfter) {
-        if (!buf.showPath || !buf.pathNode) {
+        if (!buf.showPath || buf.hideUi || !buf.pathNode) {
             return;
         }
         buf.pathNode->clear();
@@ -3843,7 +3847,7 @@ namespace {
     // blue = where you go if you do nothing, yellow = where a click right now takes you.
     // After a click, that click's path (red / green) stays up briefly first.
     void livePath(PlayLayer* layer, PlayerObject* p1) {
-        if (!buf.showPath || buf.perfMode || !buf.pathNode || !buf.ghost1 || buf.simulating || p1->m_isDead || layer->m_isPlatformer) {
+        if (!buf.showPath || buf.hideUi || buf.perfMode || !buf.pathNode || !buf.ghost1 || buf.simulating || p1->m_isDead || layer->m_isPlatformer) {
             return;
         }
         if (tickCount < buf.pathHoldUntil || !buf.queue.empty() || tickCount % st(12) != 0) {
@@ -3924,7 +3928,7 @@ namespace {
         }
         noteSave(layer, ticks);
         say("TRAIN {} {}: {}t ({:g}f) early", what, down ? "press" : "release", ticks, ticks * TICK);
-        if (buf.hintLabel) {
+        if (buf.hintLabel && !buf.hideUi) {
             buf.hintLabel->setString(fmt::format("{} {:g}f early", down ? "click" : "release", ticks * TICK).c_str());
             buf.hintLabel->stopAllActions();
             buf.hintLabel->setOpacity(230);
@@ -4036,7 +4040,7 @@ namespace {
         }
         buf.heatNode->clear();
         float length = layer->m_levelLength;
-        if (!buf.heatmap || length <= 0.f) {
+        if (!buf.heatmap || buf.hideUi || length <= 0.f) {
             return;
         }
         auto size = layer->m_progressBar->getContentSize();
@@ -4422,7 +4426,7 @@ namespace {
             }
             // v2.47: path view marks inputs that skipped prediction (gray dot on you), so a
             // missing path isn't mistaken for a broken mod
-            if (buf.showPath && buf.pathNode) {
+            if (buf.showPath && !buf.hideUi && buf.pathNode) {
                 buf.pathNode->clear();
                 buf.pathNode->drawDot(p1->getPosition(), 4.f, { 0.6f, 0.6f, 0.65f, 0.9f });
             }
@@ -5356,6 +5360,26 @@ namespace online {
         }
         for (auto const& d : buf.autoDangers) {
             out << "d " << d.origin.x << ' ' << d.origin.y << ' ' << d.size.width << ' ' << d.size.height << '\n';
+        }
+    }
+
+    // v3.1 "Hide mod UI": applies the setting to what is already on screen. The console, path
+    // view, hint, heatmap and autoplay trail go away (or come back) at once. The watermark, the
+    // "AUTO INPUTS ON" tag and the AUTOPLAY label are deliberately not touched: they are what
+    // lets a viewer tell a recording wasn't a plain run.
+    void applyUiVisibility() {
+        refreshPanel();
+        refreshHeatmap();
+        if (buf.pathNode) {
+            buf.pathNode->clear();
+            buf.pathNode->setVisible(!buf.hideUi);
+        }
+        if (buf.hintLabel && buf.hideUi) {
+            buf.hintLabel->stopAllActions();
+            buf.hintLabel->setOpacity(0);
+        }
+        if (autoplay.trailNode) {
+            autoplay.trailNode->setVisible(!buf.hideUi && Mod::get()->getSettingValue<bool>("autoplay-trail"));
         }
     }
 
@@ -6930,7 +6954,7 @@ namespace online {
         say("autoplay on: the level is in test mode, nothing is saved as progress");
         autoplay.trailNode = CCDrawNode::create();
         autoplay.trailNode->setID("autoplay-trail"_spr);
-        autoplay.trailNode->setVisible(Mod::get()->getSettingValue<bool>("autoplay-trail"));  // v3.0.1: hidden for showcases
+        autoplay.trailNode->setVisible(Mod::get()->getSettingValue<bool>("autoplay-trail") && !buf.hideUi);  // v3.0.1: hidden for showcases
         (layer->m_aboveShaderObjectLayer ? layer->m_aboveShaderObjectLayer : layer->m_objectLayer)->addChild(autoplay.trailNode, 9998);
         loadAutoplay(layer);
         drawTrail();
@@ -13392,12 +13416,21 @@ namespace {
                 saveMemory();
                 say("memory for this level cleared");
                 break;
+            case 6: {
+                // v3.1: hide / show all of the mod's on-screen extras (for clean showcases)
+                bool hide = !Mod::get()->getSettingValue<bool>("hide-ui");
+                Mod::get()->setSettingValue<bool>("hide-ui", hide);
+                buf.hideUi = hide;
+                applyUiVisibility();
+                say("mod UI {}", hide ? "hidden" : "shown");
+                break;
+            }
         }
     }
 
     void setupKeybinds() {
-        char const* binds[] = { "bind-stage", "bind-menu", "bind-export", "bind-console", "bind-path", "bind-forget" };
-        for (int i = 0; i < 6; ++i) {
+        char const* binds[] = { "bind-stage", "bind-menu", "bind-export", "bind-console", "bind-path", "bind-forget", "bind-hide-ui" };
+        for (int i = 0; i < 7; ++i) {
             listenForKeybindSettingPresses(binds[i], [i](Keybind const&, bool down, bool repeat, double) {
                 if (down && !repeat) {
                     keyAction(i);
