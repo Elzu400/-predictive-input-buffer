@@ -873,7 +873,7 @@ namespace {
         // hidden in practice mode (practice runs can't be submitted, and on phones it sat on the
         // checkpoint buttons); always shown in normal mode while the buffer is on
         auto* layer = GameManager::get()->m_playLayer;
-        buf.watermark->setVisible(buf.enabled && !(layer && layer->m_isPracticeMode));
+        buf.watermark->setVisible(buf.enabled && !buf.hideUi && !(layer && layer->m_isPracticeMode));  // v3.1: also hidden by "Hide mod UI"
         buf.watermark->setString(fmt::format("CBF  |  {}", stageText()).c_str());
     }
 
@@ -5364,11 +5364,12 @@ namespace online {
     }
 
     // v3.1 "Hide mod UI": applies the setting to what is already on screen. The console, path
-    // view, hint, heatmap and autoplay trail go away (or come back) at once. The watermark, the
+    // view, hint, heatmap, watermark and autoplay trail go away (or come back) at once. The
     // "AUTO INPUTS ON" tag and the AUTOPLAY label are deliberately not touched: they are what
     // lets a viewer tell a recording wasn't a plain run.
     void applyUiVisibility() {
         refreshPanel();
+        refreshWatermark();
         refreshHeatmap();
         if (buf.pathNode) {
             buf.pathNode->clear();
@@ -12541,6 +12542,10 @@ static void addPauseButton(CCNode* pause) {
     }
     // v3.0: can be switched off in the menu's Settings (the menu key still opens it)
     if (!Mod::get()->getSavedValue<bool>("pause-button", true)) {
+        return;
+    }
+    // v3.1: "Hide mod UI" also keeps the pause menu button away (the menu key still opens the menu)
+    if (buf.hideUi) {
         return;
     }
     // test 91: the CBF icon (was a heart on a purple circle)

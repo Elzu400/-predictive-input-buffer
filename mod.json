@@ -156,7 +156,7 @@
 		"hide-ui": {
 			"type": "bool",
 			"name": "Hide mod UI (clean showcases)",
-			"description": "Hides the mod's on-screen extras in levels: the console panel (F9), the path view (F10), training hints, the death heatmap on the progress bar and the autoplay trail. Predictions and buffering keep working, and the path view is not computed while this is on. The CBF watermark, the 'AUTO INPUTS ON' tag and the AUTOPLAY label stay on screen so a recording can't pass as a plain run. Toggle in a level with its key (default F7).",
+			"description": "Hides the mod's on-screen extras in levels: the console panel (F9), the path view (F10), training hints, the death heatmap on the progress bar, the autoplay trail, the CBF watermark and the pause menu button (the menu key still opens the menu). Predictions and buffering keep working, and the path view is not computed while this is on. The 'AUTO INPUTS ON' tag and the AUTOPLAY label stay on screen so a recording can't pass as a plain run. Toggle in a level with its key (default F7).",
 			"default": false
 		},
 		"show-path": {
